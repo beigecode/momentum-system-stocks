@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "momentum-engine"
+version = "0.1.0"
+description = "Python momentum breakout screener/signaller/executor"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.111.0",
+  "uvicorn>=0.30.0"
+]
+
+[tool.setuptools]
+packages = ["app", "app.data_sources"]
