@@ -70,6 +70,29 @@ class ExecutorTest(unittest.TestCase):
         self.assertIsNotNone(trade.exit_price)
         self.assertEqual(trade.exit_reason, "close_below_sma10")
 
+    def test_pending_trade_is_simulated_for_setup(self) -> None:
+        candles = build_candles(140, start_price=55.0, drift=0.007, volume=900_000)
+        signal = SignalResult(
+            symbol="AAPL",
+            has_riser=True,
+            has_tread=True,
+            setup_ready=True,
+            rise_percent=0.34,
+            peak_price=candles[-20].high,
+            breakout_level=candles[-1].high * 1.01,
+            breakout_triggered=False,
+            consolidation_days=12,
+            retracement=0.11,
+            entry_index=None,
+            entry_date=None,
+        )
+
+        trade = execute_trade("AAPL", candles, signal, equity=100_000)
+        self.assertIsNotNone(trade)
+        assert trade is not None
+        self.assertEqual(trade.status, "PENDING")
+        self.assertIsNone(trade.entry_date)
+
 
 if __name__ == "__main__":
     unittest.main()

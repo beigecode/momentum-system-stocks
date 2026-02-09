@@ -4,41 +4,43 @@
 
 ### Three strongest aspects
 
-1. **Modular Python core**  
-   `screener.py`, `signaller.py`, and `executor.py` are isolated modules with typed dataclasses, so each stage is testable independently.
+1. **The code is organized and easy to follow**  
+   I separated the strategy into three clear modules: `screener.py`, `signaller.py`, and `executor.py`.  
+   Each module does one job, so debugging and testing are simpler.
 
-2. **Deterministic strategy rules mapped directly to spec**  
-   All key thresholds are explicit in code: price/volume liquidity gates, SMA(50) trend filter, 63-day riser threshold, 4-40 day tread window, <25% retracement, 2% risk sizing, ATR-capped stop, and SMA(10) trailing exit.
+2. **The implementation matches the test rules exactly**  
+   The same rules from the PDF are implemented directly in code: liquidity and trend filters, Riser/Tread setup, 2% risk sizing, low-of-day stop with ATR cap, and 10-day SMA trailing exit.
 
-3. **Practical integration surface**  
-   The same engine runs via CLI and FastAPI, while the Next.js UI only renders API results. This keeps strategy logic server-side and minimizes coupling.
+3. **One Python engine powers both API and UI**  
+   I kept all strategy logic in Python and exposed it through FastAPI.  
+   The web app is only a presentation layer, so there is a single source of truth.
 
 ### Trade-offs made for a 1-week build
 
-- Chose daily bars only (no intraday execution model) to keep implementation stable and aligned with public free data limits.
-- Used simple function-level tests instead of a full portfolio backtester framework.
-- Prioritized deterministic, readable logic over micro-optimizing indicator loops.
+- I used daily candles only (not intraday) to keep scope realistic for a one-week test.
+- I focused on testing core functions instead of building a full portfolio backtester.
+- I prioritized clarity and correctness over deep performance tuning.
 
 ## 2) What Can Be Improved?
 
 ### Missing for live trading
 
-- No broker order routing, order state reconciliation, or fill/slippage model.
-- No persistent position ledger or audit trail database.
-- No scheduling/orchestration layer for production scans, retries, and alerting.
+- There is no broker integration yet, so orders are simulated.
+- There is no persistent database for positions and trade history.
+- There is no production scheduler or alerting pipeline yet.
 
 ### Latency bottleneck and optimization
 
-- **Potential bottleneck:** serial per-symbol data pulls from third-party APIs in `run_pipeline`.  
-- **Optimization path:** batch requests where provider supports it, cache aggressively by symbol/date, parallelize I/O with bounded concurrency, and move indicator calculations to vectorized arrays if universe size grows.
+- **Likely bottleneck:** market data is pulled one symbol at a time in `run_pipeline`.  
+- **How I would improve it:** use controlled parallel requests, stronger caching by symbol/date, and faster indicator calculations if the universe grows.
 
 ## 3) What Is Lacking?
 
 ### Most critical professional component not implemented
 
-- **Execution reliability stack**: robust order management (OMS), broker connectivity failover, and reconciliation against broker truth.
+- **Most important missing piece:** a real execution layer connected to a broker, with full order state tracking.
 
 ### Major failure scenario if deployed live
 
-- **Data-provider outage or stale feed** could generate false signals and stale stop levels.  
-  Without real-time data quality checks, heartbeat alarms, and broker-side protective orders, the system could enter or hold positions based on invalid inputs.
+- **Main failure risk:** stale or incorrect data from the provider.  
+  If the feed is delayed, the system can produce wrong signals and wrong stop levels.

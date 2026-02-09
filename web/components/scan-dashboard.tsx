@@ -2,6 +2,7 @@ import type { PipelineResult } from "@/lib/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
+import { RuleBadges } from "@/components/rule-badges";
 
 function money(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
@@ -14,7 +15,9 @@ function pct(value: number) {
 export function ScanDashboard({ data }: { data: PipelineResult }) {
   const setupSignals = data.signals.filter((signal) => signal.setup_ready);
   const triggeredSignals = setupSignals.filter((signal) => signal.breakout_triggered);
+  const pendingTrades = data.trades.filter((trade) => trade.status === "PENDING");
   const openTrades = data.trades.filter((trade) => trade.status === "OPEN");
+  const activeTrades = pendingTrades.length + openTrades.length;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-6 pb-14 pt-10 sm:px-10">
@@ -49,6 +52,13 @@ export function ScanDashboard({ data }: { data: PipelineResult }) {
             <h2 className="text-lg font-semibold text-ink">Screener</h2>
             <Badge tone="neutral">{data.source}</Badge>
           </div>
+          <RuleBadges
+            rules={[
+              "Price >= $3.00",
+              "Avg Volume(50) >= 300,000",
+              "Close > SMA(50)",
+            ]}
+          />
           <Table>
             <Thead>
               <Tr>
@@ -77,6 +87,14 @@ export function ScanDashboard({ data }: { data: PipelineResult }) {
       <section className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="mb-4 text-lg font-semibold text-ink">Signals</h2>
+          <RuleBadges
+            rules={[
+              "Riser: >= 30% over 63 days",
+              "Tread: 4-40 days",
+              "Retracement < 25%",
+              "BUY trigger: close > consolidation high",
+            ]}
+          />
           <div className="space-y-3">
             {setupSignals.length === 0 ? (
               <p className="text-sm text-muted">No valid Riser + Tread setups detected.</p>
@@ -103,8 +121,15 @@ export function ScanDashboard({ data }: { data: PipelineResult }) {
         <Card>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-ink">Executor</h2>
-            <Badge tone="neutral">{openTrades.length} open</Badge>
+            <Badge tone="neutral">{activeTrades} active</Badge>
           </div>
+          <RuleBadges
+            rules={[
+              "Fixed risk: 2% of $100k",
+              "Stop: LOD, capped at 1x ATR(14)",
+              "Exit: close below SMA(10)",
+            ]}
+          />
           <div className="space-y-3">
             {data.trades.length === 0 ? (
               <p className="text-sm text-muted">No trades produced from the latest signal scan.</p>
@@ -113,10 +138,12 @@ export function ScanDashboard({ data }: { data: PipelineResult }) {
                 <div key={trade.symbol} className="rounded-xl border border-border p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="font-medium text-ink">{trade.symbol}</p>
-                    <Badge tone={trade.status === "OPEN" ? "good" : "neutral"}>{trade.status}</Badge>
+                    <Badge tone={trade.status === "OPEN" ? "good" : trade.status === "PENDING" ? "warn" : "neutral"}>
+                      {trade.status}
+                    </Badge>
                   </div>
                   <p className="text-sm text-muted">
-                    Entry {money(trade.entry_price)} ({trade.entry_date}) | Stop {money(trade.stop_price)} | Shares {trade.shares}
+                    Entry {money(trade.entry_price)} ({trade.entry_date ?? "pending trigger"}) | Stop {money(trade.stop_price)} | Shares {trade.shares}
                   </p>
                   <p className="text-sm text-muted">
                     Risk {money(trade.risk_amount)} | ATR14 {trade.atr14.toFixed(2)} | SMA10{" "}

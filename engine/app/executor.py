@@ -12,19 +12,36 @@ def execute_trade(
     signal: SignalResult,
     equity: float = 100_000,
     risk_fraction: float = 0.02,
+    include_pending: bool = True,
 ) -> TradeResult | None:
-    if not signal.setup_ready or not signal.breakout_triggered:
+    if not signal.setup_ready:
         return None
-    if signal.entry_index is None:
+    if not signal.breakout_triggered and not include_pending:
         return None
-
-    entry_index = signal.entry_index
-    if entry_index < 14 or entry_index >= len(candles):
+    if signal.breakout_triggered and signal.entry_index is None:
         return None
 
-    entry_candle = candles[entry_index]
-    # Entry is triggered by breakout level, then executed on the breakout bar close.
-    entry_price = entry_candle.close
+    if not candles:
+        return None
+
+    is_pending = not signal.breakout_triggered
+    if is_pending:
+        if signal.breakout_level is None:
+            return None
+        entry_index = len(candles) - 1
+        entry_candle = candles[entry_index]
+        # Pending setups are sized using the breakout trigger level as planned entry.
+        entry_price = signal.breakout_level
+    else:
+        entry_index = signal.entry_index
+        if entry_index is None or entry_index >= len(candles):
+            return None
+        entry_candle = candles[entry_index]
+        # Triggered entries are modeled at breakout bar close.
+        entry_price = entry_candle.close
+
+    if entry_index < 14:
+        return None
 
     try:
         atr14 = atr(candles[: entry_index + 1], 14)
@@ -44,6 +61,27 @@ def execute_trade(
     shares = min(shares, cash_cap)
     if shares < 1:
         return None
+
+    if is_pending:
+        trailing_sma10 = sma([c.close for c in candles], 10) if len(candles) >= 10 else None
+        return TradeResult(
+            symbol=symbol,
+            status="PENDING",
+            equity=equity,
+            risk_amount=risk_amount,
+            entry_date=None,
+            entry_price=entry_price,
+            stop_price=stop_price,
+            shares=shares,
+            risk_per_share=risk_per_share,
+            atr14=atr14,
+            trailing_sma10=trailing_sma10,
+            exit_price=None,
+            exit_date=None,
+            exit_reason=None,
+            pnl_dollars=None,
+            pnl_percent=None,
+        )
 
     closes = [c.close for c in candles]
     exit_index: int | None = None

@@ -28,7 +28,7 @@ export type TradeResult = {
   status: string;
   equity: number;
   risk_amount: number;
-  entry_date: string;
+  entry_date: string | null;
   entry_price: number;
   stop_price: number;
   shares: number;

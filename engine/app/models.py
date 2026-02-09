@@ -48,7 +48,7 @@ class TradeResult:
     status: str
     equity: float
     risk_amount: float
-    entry_date: date
+    entry_date: date | None
     entry_price: float
     stop_price: float
     shares: int
